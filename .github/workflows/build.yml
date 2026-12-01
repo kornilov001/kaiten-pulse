@@ -37,13 +37,20 @@ jobs:
 
       - run: npm ci
 
+      # A pasted secret easily picks up a trailing newline or space, which the
+      # signer rejects; strip whitespace before use.
+      - name: Normalize signing key
+        shell: bash
+        env:
+          RAW_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: echo "TAURI_SIGNING_PRIVATE_KEY=$(printf '%s' "$RAW_KEY" | tr -d '[:space:]')" >> "$GITHUB_ENV"
+
       # No Apple/Windows code signing. Update packages are signed with the Tauri
       # updater key; on a v* tag the release gets latest.json, which installed
       # apps poll for new versions.
       - uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
         with:
           args: ${{ matrix.args }}
