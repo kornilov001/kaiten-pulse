@@ -6,6 +6,7 @@ import type { Settings } from "../lib/settings";
 import { autostart, quitApp } from "../lib/platform";
 import { IconButton } from "./CardList";
 import { HotkeyField } from "./HotkeyField";
+import type { Updater } from "../lib/updater";
 
 const ROLES: { value: Role; label: string }[] = [
   { value: "responsible", label: "Я ответственный" },
@@ -16,6 +17,7 @@ export function SettingsView({
   settings,
   domain,
   userName,
+  updater,
   onChange,
   onBack,
   onDisconnect,
@@ -23,6 +25,7 @@ export function SettingsView({
   settings: Settings;
   domain?: string;
   userName?: string;
+  updater: Updater;
   onChange: (patch: Partial<Settings>) => void;
   onBack: () => void;
   onDisconnect: () => void;
@@ -126,6 +129,35 @@ export function SettingsView({
               className="mt-1 w-full h-8 px-2.5 rounded-lg bg-paper border border-line outline-none focus:border-accent text-[12px]"
             />
           </label>
+        </Group>
+
+        <Group title="Обновления">
+          <div className="flex items-center justify-between gap-2">
+            <span>
+              Версия {updater.current || "—"}
+              <span className="block text-[12px] text-muted" aria-live="polite">
+                {updater.status.kind === "checking" && "Проверяю…"}
+                {updater.status.kind === "current" && "У вас последняя версия."}
+                {updater.status.kind === "available" && `Доступна версия ${updater.status.version}.`}
+                {updater.status.kind === "installing" && "Устанавливаю…"}
+                {updater.status.kind === "error" && <span className="text-overdue">{updater.status.message}</span>}
+                {updater.status.kind === "idle" && "Проверяется автоматически."}
+              </span>
+            </span>
+            {updater.status.kind === "available" ? (
+              <button onClick={updater.install} className="shrink-0 h-8 px-3 rounded-lg bg-accent text-white font-medium">
+                Обновить
+              </button>
+            ) : (
+              <button
+                onClick={() => updater.checkNow(true)}
+                disabled={updater.status.kind === "checking" || updater.status.kind === "installing"}
+                className="shrink-0 h-8 px-3 rounded-lg border border-line hover:bg-hover disabled:opacity-50"
+              >
+                Проверить
+              </button>
+            )}
+          </div>
         </Group>
 
         <Group title="Аккаунт">

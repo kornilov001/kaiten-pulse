@@ -1,6 +1,6 @@
 [package]
 name = "kaiten-pulse"
-version = "0.1.0"
+version = "0.2.0"
 description = "Kaiten cards in the menu bar / system tray"
 authors = []
 edition = "2024"
@@ -30,6 +30,8 @@ keyring = { version = "3", features = ["apple-native", "windows-native", "sync-s
 thiserror = "2.0.21"
 reqwest = { version = "0.13.5", default-features = false, features = ["json", "rustls", "query"] }
 tauri-plugin-global-shortcut = "2.4.1"
+tauri-plugin-updater = "2.14.1"
+tauri-plugin-process = "2.4.0"
 
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration

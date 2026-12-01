@@ -5,6 +5,7 @@ import { cardUrl, connectionInfo, disconnect, inTauri, type KaitenCard } from ".
 import { DEFAULT_SETTINGS, loadSettings, saveSettings, type Settings } from "./lib/settings";
 import { autostart, copyText, hidePopover, onAppEvent, openUrl, setHotkey } from "./lib/platform";
 import { useCards } from "./lib/useCards";
+import { useUpdater } from "./lib/updater";
 import { agoRu } from "./lib/time";
 import { Horizon } from "./components/Horizon";
 import { CardList, IconButton } from "./components/CardList";
@@ -39,6 +40,7 @@ export default function App() {
     connectionInfo().then((c) => setDomain(c?.domain ?? null));
   }, []);
 
+  const updater = useUpdater();
   const connected = !!domain;
   const { user, cards, groups } = useCards(settings ?? DEFAULT_SETTINGS, connected && !!settings);
 
@@ -114,6 +116,7 @@ export default function App() {
         settings={settings}
         domain={domain}
         userName={user.data?.full_name}
+        updater={updater}
         onChange={updateSettings}
         onBack={() => setView({ name: "list" })}
         onDisconnect={async () => {
@@ -191,7 +194,24 @@ export default function App() {
         inTauri ? "h-full rounded-xl border border-line" : "w-[384px] h-[600px] rounded-xl shadow-2xl"
       }`}
     >
-      {body}
+      <div className="flex-1 min-h-0 flex flex-col">{body}</div>
+      {(updater.status.kind === "available" || updater.status.kind === "installing") && (
+        <div className="flex items-center justify-between gap-2 px-4 py-2 border-t border-line bg-paper text-[12.5px]">
+          {updater.status.kind === "available" ? (
+            <>
+              <span>Доступна версия {updater.status.version}</span>
+              <button onClick={updater.install} className="h-7 px-3 rounded-lg bg-accent text-white font-medium hover:brightness-110">
+                Обновить и перезапустить
+              </button>
+            </>
+          ) : (
+            <span className="text-muted">
+              Устанавливаю версию {updater.status.version}
+              {updater.status.percent !== null ? `, ${updater.status.percent}%` : "…"}
+            </span>
+          )}
+        </div>
+      )}
       {toast && (
         <div role="status" className="absolute bottom-3 left-1/2 -translate-x-1/2 px-3 py-1.5 rounded-lg bg-ink text-surface text-[12px]">
           {toast}
