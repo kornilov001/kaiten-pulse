@@ -6,6 +6,7 @@ import type { Settings } from "../lib/settings";
 import { autostart, quitApp } from "../lib/platform";
 import { IconButton } from "./CardList";
 import { HotkeyField } from "./HotkeyField";
+import { REMINDER_COUNTS, scheduleLabel } from "../lib/reminders";
 import type { Updater } from "../lib/updater";
 
 const ROLES: { value: Role; label: string }[] = [
@@ -93,11 +94,25 @@ export function SettingsView({
 
         <Group title="Напоминания">
           <Toggle label="Уведомлять о сроках" checked={settings.notify} onChange={(v) => onChange({ notify: v })} />
-          <Row label="Заранее за">
+          <Row label="Сколько раз до срока">
             <Select
-              value={settings.notifyLeadMinutes}
-              onChange={(v) => onChange({ notifyLeadMinutes: v })}
-              options={[[15, "15 мин"], [30, "30 мин"], [60, "1 час"], [180, "3 часа"], [1440, "1 день"]]}
+              value={settings.notifyCount}
+              onChange={(v) => onChange({ notifyCount: v })}
+              options={REMINDER_COUNTS.map((n) => [n, n === 1 ? "1 раз" : n < 5 ? `${n} раза` : `${n} раз`])}
+            />
+          </Row>
+          <p className="text-[11.5px] text-faint first-letter:uppercase">
+            {scheduleLabel(settings.notifyCount)}. Для срока без времени отсчёт идёт от 18:00 этого дня.
+          </p>
+          <Toggle label="Утренняя сводка на сегодня" checked={settings.digest} onChange={(v) => onChange({ digest: v })} />
+          <Row label="Время сводки">
+            <input
+              type="time"
+              aria-label="Время утренней сводки"
+              value={settings.digestTime}
+              disabled={!settings.digest}
+              onChange={(e) => e.target.value && onChange({ digestTime: e.target.value })}
+              className="h-7 px-2 rounded-md bg-paper border border-line text-[12.5px] outline-none focus:border-accent disabled:opacity-50"
             />
           </Row>
           <Row label="Обновлять каждые">

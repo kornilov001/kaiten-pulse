@@ -22,6 +22,8 @@ export interface KaitenCard {
   members?: KaitenMember[];
   comments_total?: number;
   description?: string | null;
+  /** 1 markdown (default), 2 html, 3 jira wiki */
+  text_format_type_id?: number;
   updated?: string;
   checklists?: KaitenChecklist[];
 }
@@ -42,6 +44,8 @@ export interface KaitenChecklist {
 export interface KaitenComment {
   id: number;
   text: string;
+  /** 1 markdown, 2 html */
+  type?: number;
   created: string;
   author?: { id: number; full_name: string };
   author_id?: number;

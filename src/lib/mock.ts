@@ -32,7 +32,8 @@ const card = (title: string, due: string | null, timed: boolean, b: ReturnType<t
   path_data: { space: { id: b.spaces[0].id } },
   members: [resp, { id: 9, full_name: "Мария Ким", type: 1 }],
   comments_total: Math.floor(Math.random() * 6),
-  description: "Проверить коллизии между разделами АР и ОВ на отметке +12.600, собрать замечания в один лист и согласовать с ГИПом.",
+  description:
+    "Проверить **коллизии** между разделами АР и ОВ на отметке +12.600.\n\n1. Собрать замечания в один лист\n2. Согласовать с ГИПом\n3. Отправить смежникам\n\nШаблон отчёта: [стандарт BIM, раздел 4](https://example.com/bim-standard)\n\n> Срок согласован с заказчиком, переносить только через ГИПа.",
   ...extra,
 });
 

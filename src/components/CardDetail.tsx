@@ -1,5 +1,5 @@
-import { useRef, useState } from "react";
-import { ArrowLeft, CalendarClock, Check, Copy, ExternalLink } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { ArrowLeft, BellOff, CalendarClock, Check, Copy, ExternalLink } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   addComment,
@@ -14,6 +14,8 @@ import {
 import { bucketOf, dueAt, fullDue, isDateOnly, relativeDue } from "../lib/time";
 import { BUCKET_COLOR } from "./Horizon";
 import { IconButton } from "./CardList";
+import { RichText } from "./RichText";
+import { getSnooze, snoozeCard } from "../lib/settings";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 const toDateInput = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -182,6 +184,8 @@ export function CardDetail({
           </button>
         </div>
 
+        <SnoozeRow cardId={c.id} flash={flash} />
+
         {error && <p role="alert" className="mt-2 text-[12.5px] text-overdue">{error}</p>}
 
         {dueOpen && (
@@ -215,7 +219,9 @@ export function CardDetail({
         {c.description ? (
           <section className="mt-4">
             <h2 className="text-[12px] font-medium text-muted">Описание</h2>
-            <p className="mt-1 text-[13px] leading-relaxed whitespace-pre-wrap text-ink/90 select-text max-w-[60ch]">{c.description}</p>
+            <div className="mt-1">
+              <RichText text={c.description} html={c.text_format_type_id === 2 ? true : c.text_format_type_id === 1 ? false : undefined} />
+            </div>
           </section>
         ) : null}
 
@@ -231,7 +237,7 @@ export function CardDetail({
                   <span className="text-muted text-[11.5px]">
                     {cm.author?.full_name ?? "Комментарий"}, <span className="tabular">{commentTime.format(new Date(cm.created))}</span>
                   </span>
-                  <p className="whitespace-pre-wrap select-text">{cm.text}</p>
+                  <RichText text={cm.text} html={cm.type === 2 ? true : cm.type === 1 ? false : undefined} />
                 </li>
               ))}
           </ul>
@@ -244,6 +250,50 @@ export function CardDetail({
           />
         </section>
       </div>
+    </div>
+  );
+}
+
+const snoozeFmt = new Intl.DateTimeFormat("ru-RU", { weekday: "short", hour: "2-digit", minute: "2-digit" });
+
+/** "Remind me later": silences this card's reminders until the chosen moment. The deadline in Kaiten is not touched. */
+function SnoozeRow({ cardId, flash }: { cardId: number; flash: (msg: string) => void }) {
+  const [until, setUntil] = useState<number | null>(null);
+  useEffect(() => {
+    getSnooze(cardId).then((t) => setUntil(t && t > Date.now() ? t : null));
+  }, [cardId]);
+
+  const set = async (d: Date | null) => {
+    await snoozeCard(cardId, d);
+    setUntil(d?.getTime() ?? null);
+    flash(d ? `Напомню: ${snoozeFmt.format(d)}` : "Напоминания снова включены");
+  };
+  const inHours = (h: number) => new Date(Date.now() + h * 3_600_000);
+  const tomorrowAt9 = () => {
+    const d = new Date();
+    d.setDate(d.getDate() + 1);
+    d.setHours(9, 0, 0, 0);
+    return d;
+  };
+
+  if (until) {
+    return (
+      <p className="mt-2 flex items-center gap-1.5 text-[12px] text-muted">
+        <BellOff className="size-3.5" />
+        Напомню: {snoozeFmt.format(new Date(until))}
+        <button onClick={() => set(null)} className="text-accent hover:underline">
+          Отменить
+        </button>
+      </p>
+    );
+  }
+  const chip = "h-6 px-2 rounded-full border border-line text-[11.5px] hover:bg-hover";
+  return (
+    <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[12px] text-muted">
+      <span>Напомнить позже:</span>
+      <button className={chip} onClick={() => set(inHours(1))}>через час</button>
+      <button className={chip} onClick={() => set(inHours(3))}>через 3 часа</button>
+      <button className={chip} onClick={() => set(tomorrowAt9())}>завтра в 9:00</button>
     </div>
   );
 }

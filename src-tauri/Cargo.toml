@@ -1,6 +1,6 @@
 [package]
 name = "kaiten-pulse"
-version = "0.2.0"
+version = "0.3.0"
 description = "Kaiten cards in the menu bar / system tray"
 authors = []
 edition = "2024"
@@ -43,4 +43,12 @@ panic = "abort"
 strip = true
 
 [target.'cfg(target_os = "macos")'.dependencies]
+mac-notification-sys = "0.6"
 plist = "1.10.4"
+
+[target.'cfg(target_os = "windows")'.dependencies]
+tauri-winrt-notification = "0.8"
+
+# Keep the local build cache small (debug info multiplies its size).
+[profile.dev]
+debug = 0

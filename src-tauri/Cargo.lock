@@ -2325,9 +2325,10 @@ dependencies = [
 
 [[package]]
 name = "kaiten-pulse"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "keyring",
+ "mac-notification-sys",
  "plist",
  "reqwest",
  "serde",
@@ -2342,6 +2343,7 @@ dependencies = [
  "tauri-plugin-single-instance",
  "tauri-plugin-store",
  "tauri-plugin-updater",
+ "tauri-winrt-notification",
  "thiserror 2.0.21",
 ]
 

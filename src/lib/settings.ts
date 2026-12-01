@@ -1,5 +1,6 @@
 import { LazyStore } from "@tauri-apps/plugin-store";
-import { inTauri, type Role } from "./kaiten";
+import { inTauri, type KaitenCard, type Role } from "./kaiten";
+import { EMPTY_STATE, planReminders, type ReminderConfig, type ReminderState } from "./reminders";
 
 export const isMac = typeof navigator !== "undefined" && /Mac/i.test(navigator.platform);
 
@@ -10,7 +11,11 @@ export interface Settings {
   showNoDue: boolean;
   pollMinutes: number;
   notify: boolean;
-  notifyLeadMinutes: number;
+  /** How many reminders before a deadline: 1, 3, 5 or 10 (see SCHEDULES). */
+  notifyCount: number;
+  /** Morning summary of today's and overdue deadlines. */
+  digest: boolean;
+  digestTime: string;
   autostartInitialized: boolean;
   cardUrlTemplate: string;
   /** Global hotkey, e.g. "Ctrl+Alt+KeyK"; empty = none. */
@@ -24,7 +29,9 @@ export const DEFAULT_SETTINGS: Settings = {
   showNoDue: false,
   pollMinutes: 5,
   notify: true,
-  notifyLeadMinutes: 60,
+  notifyCount: 3,
+  digest: true,
+  digestTime: "09:00",
   autostartInitialized: false,
   cardUrlTemplate: "",
   hotkey: isMac ? "Alt+Super+KeyK" : "Ctrl+Alt+KeyK",
@@ -55,14 +62,53 @@ export async function saveSettings(s: Settings): Promise<void> {
   }
 }
 
-/** Ids of cards already announced, so each deadline notifies once. */
-export async function loadNotified(): Promise<Record<string, number>> {
-  if (!store) return {};
-  return (await store.get<Record<string, number>>("notified")) ?? {};
+// ---- reminder state (what was already announced, snoozes, last summary) ----
+
+
+const reminderStore = inTauri ? new LazyStore("reminders.json") : null;
+let memoryState: ReminderState = EMPTY_STATE; // browser preview
+
+async function loadReminderState(): Promise<ReminderState> {
+  if (!reminderStore) return memoryState;
+  return { ...EMPTY_STATE, ...((await reminderStore.get<ReminderState>("state")) ?? {}) };
 }
 
-export async function saveNotified(map: Record<string, number>): Promise<void> {
-  if (!store) return;
-  await store.set("notified", map);
-  await store.save();
+async function saveReminderState(s: ReminderState) {
+  if (!reminderStore) {
+    memoryState = s;
+    return;
+  }
+  await reminderStore.set("state", s);
+  await reminderStore.save();
+}
+
+// One reader-writer at a time: the minute ticker and a snooze click must not overwrite each other.
+let queue: Promise<unknown> = Promise.resolve();
+function exclusive<T>(job: () => Promise<T>): Promise<T> {
+  const run = queue.then(job, job);
+  queue = run.catch(() => {});
+  return run;
+}
+
+/** Decide what to announce now and remember it. Returns notifications to show. */
+export function runReminders(cards: KaitenCard[], cfg: ReminderConfig) {
+  return exclusive(async () => {
+    const plan = planReminders(cards, cfg, await loadReminderState(), new Date());
+    await saveReminderState(plan.state);
+    return plan.send;
+  });
+}
+
+export function snoozeCard(cardId: number, until: Date | null) {
+  return exclusive(async () => {
+    const s = await loadReminderState();
+    const snooze = { ...s.snooze };
+    if (until) snooze[String(cardId)] = until.getTime();
+    else delete snooze[String(cardId)];
+    await saveReminderState({ ...s, snooze });
+  });
+}
+
+export function getSnooze(cardId: number): Promise<number | null> {
+  return exclusive(async () => (await loadReminderState()).snooze[String(cardId)] ?? null);
 }

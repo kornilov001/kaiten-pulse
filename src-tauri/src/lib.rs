@@ -1,5 +1,6 @@
 mod hotkey;
 mod kaiten;
+mod notify;
 
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
@@ -54,7 +55,7 @@ fn position_popover(app: &AppHandle, w: &tauri::WebviewWindow) {
     let _ = w.set_position(tauri::PhysicalPosition::new(x, y));
 }
 
-fn show_popover(app: &AppHandle) {
+pub(crate) fn show_popover(app: &AppHandle) {
     if let Some(w) = app.get_webview_window(MAIN) {
         position_popover(app, &w);
         let _ = w.show();
@@ -201,6 +202,7 @@ pub fn run() {
             hide_popover,
             quit_app,
             hotkey::set_hotkey,
+            notify::notify_card,
             kaiten::connection_info,
             kaiten::connect,
             kaiten::disconnect,

@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { RefreshCw, Settings as Gear } from "lucide-react";
-import { cardUrl, connectionInfo, disconnect, inTauri, type KaitenCard } from "./lib/kaiten";
+import { cardUrl, connectionInfo, disconnect, getCard, inTauri, type KaitenCard } from "./lib/kaiten";
 import { DEFAULT_SETTINGS, loadSettings, saveSettings, type Settings } from "./lib/settings";
-import { autostart, copyText, hidePopover, onAppEvent, openUrl, setHotkey } from "./lib/platform";
+import { autostart, copyText, hidePopover, onAppEvent, onNotificationClicked, openUrl, setHotkey } from "./lib/platform";
 import { useCards } from "./lib/useCards";
 import { useUpdater } from "./lib/updater";
 import { agoRu } from "./lib/time";
@@ -43,6 +43,19 @@ export default function App() {
   const updater = useUpdater();
   const connected = !!domain;
   const { user, cards, groups } = useCards(settings ?? DEFAULT_SETTINGS, connected && !!settings);
+
+  // A clicked notification opens its card (summaries open the list).
+  const cardsRef = useRef<KaitenCard[]>([]);
+  cardsRef.current = cards.data ?? [];
+  useEffect(
+    () =>
+      onNotificationClicked(async (cardId) => {
+        if (cardId === null) return setView({ name: "list" });
+        const card = cardsRef.current.find((c) => c.id === cardId) ?? (await getCard(cardId).catch(() => null));
+        setView(card ? { name: "detail", card } : { name: "list" });
+      }),
+    [],
+  );
 
   const refresh = useCallback(() => {
     qc.invalidateQueries({ queryKey: ["cards"] });

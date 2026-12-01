@@ -2,11 +2,6 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { openUrl as tauriOpenUrl } from "@tauri-apps/plugin-opener";
 import { enable, disable, isEnabled } from "@tauri-apps/plugin-autostart";
-import {
-  isPermissionGranted,
-  requestPermission,
-  sendNotification,
-} from "@tauri-apps/plugin-notification";
 import { inTauri } from "./kaiten";
 
 export async function openUrl(url: string) {
@@ -39,11 +34,18 @@ export const autostart = {
   },
 };
 
-export async function notify(title: string, body: string) {
-  if (!inTauri) return;
-  let granted = await isPermissionGranted();
-  if (!granted) granted = (await requestPermission()) === "granted";
-  if (granted) sendNotification({ title, body });
+/** System notification; clicking it opens the popover on that card. */
+export async function notify(title: string, body: string, cardId: number | null) {
+  if (inTauri) await invoke("notify_card", { title, body, cardId });
+}
+
+/** Fires with the card id (or null for summaries) when a notification is clicked. */
+export function onNotificationClicked(cb: (cardId: number | null) => void) {
+  if (!inTauri) return () => {};
+  const p = listen<number | null>("notification-clicked", (e) => cb(e.payload));
+  return () => {
+    p.then((un) => un());
+  };
 }
 
 export function onAppEvent(name: "refresh-requested" | "open-settings" | "popover-shown", cb: () => void) {

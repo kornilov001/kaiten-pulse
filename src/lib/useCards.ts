@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { getCurrentUser, getMyCards, type KaitenCard } from "./kaiten";
-import { bucketOf, dueAt, durationRu, sortByDue, type Bucket, BUCKET_ORDER } from "./time";
-import { loadNotified, saveNotified, type Settings } from "./settings";
+import { bucketOf, sortByDue, type Bucket, BUCKET_ORDER } from "./time";
+import { runReminders, type Settings } from "./settings";
 import { notify, setTrayStatus } from "./platform";
 
 export interface Grouped {
@@ -67,43 +67,20 @@ function useTrayStatus(groups: Grouped[], connected: boolean) {
   }, [groups, connected]);
 }
 
-/** One notification per card per deadline: when it enters the lead window, and when it becomes overdue. */
+/** Runs the reminder planner when cards refresh and once a minute in between. */
 function useDeadlineNotifications(cards: KaitenCard[] | undefined, settings: Settings) {
-  const busy = useRef(false);
+  const latest = useRef({ cards, settings });
+  latest.current = { cards, settings };
+
   useEffect(() => {
-    if (!cards || !settings.notify || busy.current) return;
-    busy.current = true;
-    (async () => {
-      const seen = await loadNotified();
-      const firstRun = Object.keys(seen).length === 0;
-      const now = Date.now();
-      const fresh: { key: string; title: string; body: string }[] = [];
-
-      for (const c of cards) {
-        const due = dueAt(c)?.getTime();
-        if (!due) continue;
-        const left = due - now;
-        if (left < 0) {
-          const key = `over:${c.id}:${c.due_date}`;
-          if (!seen[key]) fresh.push({ key, title: "Срок прошёл", body: c.title });
-        } else if (left <= settings.notifyLeadMinutes * 60_000) {
-          const key = `soon:${c.id}:${c.due_date}`;
-          if (!seen[key]) fresh.push({ key, title: `Через ${durationRu(left)}`, body: c.title });
-        }
-      }
-
-      // Don't flood on the very first launch with old overdue cards.
-      const toShow = firstRun ? fresh.filter((f) => f.key.startsWith("soon:")) : fresh;
-      toShow.slice(0, 3).forEach((f) => notify(f.title, f.body));
-      if (toShow.length > 3) notify("Kaiten Pulse", `И ещё ${toShow.length - 3} карточки со сроком`);
-
-      // Keep the map small: forget entries older than 30 days.
-      const next: Record<string, number> = {};
-      for (const [k, t] of Object.entries(seen)) if (now - t < 30 * 86_400_000) next[k] = t;
-      for (const f of fresh) next[f.key] = now;
-      await saveNotified(next);
-    })().finally(() => {
-      busy.current = false;
-    });
-  }, [cards, settings.notify, settings.notifyLeadMinutes]);
+    const run = async () => {
+      const { cards, settings } = latest.current;
+      if (!cards) return;
+      const send = await runReminders(cards, settings);
+      for (const n of send) notify(n.title, n.body, n.cardId);
+    };
+    run();
+    const t = setInterval(run, 60_000);
+    return () => clearInterval(t);
+  }, [cards, settings.notify, settings.notifyCount, settings.digest, settings.digestTime]);
 }
