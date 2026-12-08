@@ -53,7 +53,10 @@ fn register(app: &AppHandle, sc: Shortcut) -> Result<(), String> {
                 crate::toggle_popover(app);
             }
         })
-        .map_err(|_| "taken".to_string())
+        .map_err(|e| {
+            log::warn!("hotkey not registered: {e}");
+            "taken".to_string()
+        })
 }
 
 /// Errors: "invalid", "no_modifier", "reserved", "taken".

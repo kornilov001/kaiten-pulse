@@ -3,6 +3,7 @@ import { getVersion } from "@tauri-apps/api/app";
 import { check, type Update } from "@tauri-apps/plugin-updater";
 import { relaunch } from "@tauri-apps/plugin-process";
 import { inTauri } from "./kaiten";
+import { journal } from "./platform";
 
 export type UpdateStatus =
   | { kind: "idle" }
@@ -33,7 +34,7 @@ export function useUpdater() {
       else if (manual) setStatus({ kind: "current" });
     } catch (e) {
       if (manual) setStatus({ kind: "error", message: "Не удалось проверить обновления. Проверьте интернет и повторите." });
-      else console.warn("update check failed", e);
+      journal.warn("update check failed", e);
     } finally {
       busy.current = false;
     }
@@ -53,9 +54,10 @@ export function useUpdater() {
           setStatus({ kind: "installing", version: update.version, percent: total ? Math.round((done / total) * 100) : null });
         }
       });
+      journal.info(`updated to ${update.version}, restarting`);
       await relaunch();
     } catch (e) {
-      console.warn("update install failed", e);
+      journal.error("update install failed", e);
       setStatus({ kind: "error", message: "Обновление не установилось. Повторите позже или скачайте установщик заново." });
     } finally {
       busy.current = false;

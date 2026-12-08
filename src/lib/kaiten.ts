@@ -21,6 +21,11 @@ export interface KaitenCard {
   space_id?: number;
   members?: KaitenMember[];
   comments_total?: number;
+  comment_last_added_at?: string | null;
+  /** who changed the card last */
+  updater_id?: number | null;
+  owner_id?: number;
+  archived?: boolean;
   description?: string | null;
   /** 1 markdown (default), 2 html, 3 jira wiki */
   text_format_type_id?: number;
@@ -180,6 +185,19 @@ export async function getMyCards(q: CardQuery): Promise<KaitenCard[]> {
   return [...seen.values()].filter((c) => c.state !== 3 && c.condition !== 2);
 }
 
+/** Live cards (on a board, not done) matching one user filter, all pages. Used for activity tracking. */
+export async function getCardsWhere(filter: Query, spaceIds: number[]): Promise<KaitenCard[]> {
+  const seen = new Map<number, KaitenCard>();
+  for (const space_id of spaceIds.length ? spaceIds : [undefined]) {
+    for (let offset = 0; offset < 2000; offset += 100) {
+      const page = await request<KaitenCard[]>("GET", "/cards", { ...filter, condition: 1, states: "1,2", space_id, limit: 100, offset });
+      for (const c of page) seen.set(c.id, c);
+      if (page.length < 100) break;
+    }
+  }
+  return [...seen.values()];
+}
+
 export const getCard = (id: number) =>
   request<KaitenCard>("GET", `/cards/${id}`);
 
@@ -208,8 +226,9 @@ export function setDueDate(id: number, date: Date, withTime: boolean) {
   return request<KaitenCard>("PATCH", `/cards/${id}`, undefined, { due_date, due_date_time_present: withTime });
 }
 
-export const getComments = (cardId: number) =>
-  request<KaitenComment[]>("GET", `/cards/${cardId}/comments`);
+/** Kaiten returns at most 100 comments, oldest first; `offset` skips the beginning of a long thread. */
+export const getComments = (cardId: number, offset = 0) =>
+  request<KaitenComment[]>("GET", `/cards/${cardId}/comments`, { limit: 100, offset: offset || undefined });
 
 export const addComment = (cardId: number, text: string) =>
   request<KaitenComment>("POST", `/cards/${cardId}/comments`, undefined, { text });

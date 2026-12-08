@@ -3,7 +3,8 @@ import { ArrowLeft } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { getSpaces, type Role } from "../lib/kaiten";
 import type { Settings } from "../lib/settings";
-import { autostart, quitApp } from "../lib/platform";
+import { autostart, copyJournal, notify, quitApp, revealJournal } from "../lib/platform";
+import { CONFIGURABLE_KINDS, EVENT_LABEL, type ActivityConfig } from "../lib/activity";
 import { IconButton } from "./CardList";
 import { HotkeyField } from "./HotkeyField";
 import { REMINDER_COUNTS, scheduleLabel } from "../lib/reminders";
@@ -33,6 +34,9 @@ export function SettingsView({
 }) {
   const spaces = useQuery({ queryKey: ["spaces"], queryFn: getSpaces, staleTime: 10 * 60_000 });
   const [autoOn, setAutoOn] = useState<boolean | null>(null);
+  const [journalNote, setJournalNote] = useState<string | null>(null);
+  const act = settings.activity;
+  const setAct = (patch: Partial<ActivityConfig>) => onChange({ activity: { ...act, ...patch } });
   useEffect(() => {
     autostart.isEnabled().then(setAutoOn);
   }, []);
@@ -115,6 +119,14 @@ export function SettingsView({
               className="h-7 px-2 rounded-md bg-paper border border-line text-[12.5px] outline-none focus:border-accent disabled:opacity-50"
             />
           </Row>
+          <Row label="Проверить, что уведомления доходят">
+            <button
+              onClick={() => notify("Пробное уведомление", "Нажмите на него: должна открыться панель Kaiten Pulse.", null)}
+              className="shrink-0 h-7 px-2.5 rounded-md border border-line bg-paper text-[12.5px] hover:bg-hover"
+            >
+              Показать
+            </button>
+          </Row>
           <Row label="Обновлять каждые">
             <Select
               value={settings.pollMinutes}
@@ -122,6 +134,24 @@ export function SettingsView({
               options={[[1, "1 мин"], [5, "5 мин"], [15, "15 мин"], [30, "30 мин"]]}
             />
           </Row>
+        </Group>
+
+        <Group title="Действия других с моими карточками">
+          <Toggle label="Уведомлять о действиях" checked={act.enabled} onChange={(v) => setAct({ enabled: v })} />
+          <fieldset disabled={!act.enabled} className="space-y-2 disabled:opacity-50">
+            <p className="text-[12px] text-muted">В каких карточках</p>
+            <Check label="Я ответственный" checked={act.roles.responsible} onChange={(v) => setAct({ roles: { ...act.roles, responsible: v } })} />
+            <Check label="Я создатель" checked={act.roles.owner} onChange={(v) => setAct({ roles: { ...act.roles, owner: v } })} />
+            <Check label="Меня упомянули в комментарии" checked={act.roles.mentioned} onChange={(v) => setAct({ roles: { ...act.roles, mentioned: v } })} />
+            <p className="text-[12px] text-muted pt-1">О чём сообщать</p>
+            {CONFIGURABLE_KINDS.map((k) => (
+              <Check key={k} label={EVENT_LABEL[k]} checked={act.kinds[k]} onChange={(v) => setAct({ kinds: { ...act.kinds, [k]: v } })} />
+            ))}
+            <p className="text-[11.5px] text-faint">
+              Свои действия не считаются. Проверка идёт вместе с обновлением списка, раз в {settings.pollMinutes} мин. Упоминания ищутся в карточках, где вы
+              участник, ответственный или создатель.
+            </p>
+          </fieldset>
         </Group>
 
         <Group title="Система">
@@ -175,6 +205,24 @@ export function SettingsView({
           </div>
         </Group>
 
+        <Group title="Журнал ошибок">
+          <p className="text-[12px] text-muted max-w-[44ch]">
+            Если что-то работает не так, пришлите журнал разработчику. В нём запуски, сбои и ошибки связи с Kaiten. Токена, названий и текстов карточек в нём нет.
+          </p>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={async () => setJournalNote((await copyJournal().catch(() => false)) ? "Скопировано — вставьте в письмо или чат." : "Журнал пока пуст.")}
+              className="h-8 px-3 rounded-lg border border-line hover:bg-hover"
+            >
+              Скопировать журнал
+            </button>
+            <button onClick={() => revealJournal().catch(() => setJournalNote("Файл журнала ещё не создан."))} className="h-8 px-3 rounded-lg border border-line hover:bg-hover">
+              Показать файл
+            </button>
+          </div>
+          {journalNote && <p role="status" className="text-[12px] text-muted">{journalNote}</p>}
+        </Group>
+
         <Group title="Аккаунт">
           <p>
             {userName ?? "—"}
@@ -225,6 +273,15 @@ function Toggle({ label, checked, onChange, disabled }: { label: string; checked
       >
         <span className={`absolute top-[2px] size-[14px] rounded-full bg-white shadow transition-[left] ${checked ? "left-[16px]" : "left-[2px]"}`} />
       </button>
+    </label>
+  );
+}
+
+function Check({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <label className="flex items-center gap-2">
+      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="accent-[var(--accent)]" />
+      <span>{label}</span>
     </label>
   );
 }

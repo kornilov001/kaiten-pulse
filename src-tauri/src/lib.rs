@@ -1,5 +1,6 @@
 mod hotkey;
 mod kaiten;
+mod logfile;
 mod notify;
 
 use std::sync::Mutex;
@@ -154,6 +155,7 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .plugin(logfile::plugin())
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| show_popover(app)))
         .plugin(tauri_plugin_autostart::init(
             MacosLauncher::LaunchAgent,
@@ -173,6 +175,7 @@ pub fn run() {
             #[cfg(target_os = "macos")]
             app.set_activation_policy(tauri::ActivationPolicy::Accessory);
 
+            logfile::log_start(app.handle());
             build_tray(app.handle())?;
 
             // First manual launch: show the popover so the user sees where the app lives.
@@ -203,6 +206,8 @@ pub fn run() {
             quit_app,
             hotkey::set_hotkey,
             notify::notify_card,
+            logfile::read_log,
+            logfile::reveal_log,
             kaiten::connection_info,
             kaiten::connect,
             kaiten::disconnect,

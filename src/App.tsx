@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { RefreshCw, Settings as Gear } from "lucide-react";
+import { Bell, RefreshCw, Settings as Gear } from "lucide-react";
 import { cardUrl, connectionInfo, disconnect, getCard, inTauri, type KaitenCard } from "./lib/kaiten";
 import { DEFAULT_SETTINGS, loadSettings, saveSettings, type Settings } from "./lib/settings";
 import { autostart, copyText, hidePopover, onAppEvent, onNotificationClicked, openUrl, setHotkey } from "./lib/platform";
 import { useCards } from "./lib/useCards";
 import { useUpdater } from "./lib/updater";
+import { useActivity } from "./lib/activityStore";
+import { ActivityFeed } from "./components/ActivityFeed";
 import { agoRu } from "./lib/time";
 import { Horizon } from "./components/Horizon";
 import { CardList, IconButton } from "./components/CardList";
@@ -13,7 +15,7 @@ import { CardDetail } from "./components/CardDetail";
 import { Onboarding } from "./components/Onboarding";
 import { SettingsView } from "./components/SettingsView";
 
-type View = { name: "list" } | { name: "detail"; card: KaitenCard } | { name: "settings" };
+type View = { name: "list" } | { name: "detail"; card: KaitenCard } | { name: "settings" } | { name: "events"; fresh: number };
 
 export default function App() {
   const qc = useQueryClient();
@@ -44,6 +46,15 @@ export default function App() {
   const connected = !!domain;
   const { user, cards, groups } = useCards(settings ?? DEFAULT_SETTINGS, connected && !!settings);
 
+  const activeSettings = settings ?? DEFAULT_SETTINGS;
+  const activity = useActivity(activeSettings.activity, activeSettings.spaceIds, activeSettings.pollMinutes, connected && settings ? user.data : undefined);
+
+  const openCardById = useCallback(async (cardId: number) => {
+    const card = cardsRef.current.find((c) => c.id === cardId) ?? (await getCard(cardId).catch(() => null));
+    if (card) setView({ name: "detail", card });
+    else flash("Карточка недоступна: возможно, её удалили");
+  }, []);
+
   // A clicked notification opens its card (summaries open the list).
   const cardsRef = useRef<KaitenCard[]>([]);
   cardsRef.current = cards.data ?? [];
@@ -51,10 +62,9 @@ export default function App() {
     () =>
       onNotificationClicked(async (cardId) => {
         if (cardId === null) return setView({ name: "list" });
-        const card = cardsRef.current.find((c) => c.id === cardId) ?? (await getCard(cardId).catch(() => null));
-        setView(card ? { name: "detail", card } : { name: "list" });
+        openCardById(cardId);
       }),
-    [],
+    [openCardById],
   );
 
   const refresh = useCallback(() => {
@@ -140,6 +150,16 @@ export default function App() {
         }}
       />
     );
+  } else if (view.name === "events") {
+    body = (
+      <ActivityFeed
+        events={activity.events}
+        unread={view.fresh}
+        onBack={() => setView({ name: "list" })}
+        onOpen={openCardById}
+        onOpenSettings={() => setView({ name: "settings" })}
+      />
+    );
   } else if (view.name === "detail") {
     body = (
       <CardDetail
@@ -160,6 +180,17 @@ export default function App() {
           <span className="ml-auto text-[11.5px] text-faint tabular" aria-live="polite">
             {cards.isFetching ? "обновляю…" : cards.dataUpdatedAt ? `обновлено ${agoRu(cards.dataUpdatedAt)}` : ""}
           </span>
+          <IconButton
+            label={activity.unread ? `События: ${activity.unread} новых` : "События"}
+            onClick={() => {
+              setView({ name: "events", fresh: activity.unread });
+              activity.markRead();
+            }}
+            className="relative"
+          >
+            <Bell className="size-3.5" />
+            {activity.unread > 0 && <span aria-hidden className="absolute top-1 right-1 size-1.5 rounded-full bg-accent" />}
+          </IconButton>
           <IconButton label="Обновить" onClick={refresh}>
             <RefreshCw className={`size-3.5 ${cards.isFetching ? "animate-spin" : ""}`} />
           </IconButton>

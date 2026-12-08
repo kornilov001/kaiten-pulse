@@ -1,5 +1,6 @@
 import { LazyStore } from "@tauri-apps/plugin-store";
 import { inTauri, type KaitenCard, type Role } from "./kaiten";
+import { DEFAULT_ACTIVITY, type ActivityConfig } from "./activity";
 import { EMPTY_STATE, planReminders, type ReminderConfig, type ReminderState } from "./reminders";
 
 export const isMac = typeof navigator !== "undefined" && /Mac/i.test(navigator.platform);
@@ -16,6 +17,8 @@ export interface Settings {
   /** Morning summary of today's and overdue deadlines. */
   digest: boolean;
   digestTime: string;
+  /** Notifications about other people's actions on my cards. */
+  activity: ActivityConfig;
   autostartInitialized: boolean;
   cardUrlTemplate: string;
   /** Global hotkey, e.g. "Ctrl+Alt+KeyK"; empty = none. */
@@ -32,6 +35,7 @@ export const DEFAULT_SETTINGS: Settings = {
   notifyCount: 3,
   digest: true,
   digestTime: "09:00",
+  activity: DEFAULT_ACTIVITY,
   autostartInitialized: false,
   cardUrlTemplate: "",
   hotkey: isMac ? "Alt+Super+KeyK" : "Ctrl+Alt+KeyK",
@@ -43,7 +47,15 @@ const KEY = "settings";
 export async function loadSettings(): Promise<Settings> {
   try {
     const raw = store ? await store.get<Partial<Settings>>(KEY) : JSON.parse(localStorage.getItem(KEY) ?? "null");
-    return { ...DEFAULT_SETTINGS, ...(raw ?? {}) };
+    const merged: Settings = { ...DEFAULT_SETTINGS, ...(raw ?? {}) };
+    // nested defaults, so settings saved by an older version gain new options
+    merged.activity = {
+      ...DEFAULT_ACTIVITY,
+      ...raw?.activity,
+      roles: { ...DEFAULT_ACTIVITY.roles, ...raw?.activity?.roles },
+      kinds: { ...DEFAULT_ACTIVITY.kinds, ...raw?.activity?.kinds },
+    };
+    return merged;
   } catch {
     return DEFAULT_SETTINGS;
   }

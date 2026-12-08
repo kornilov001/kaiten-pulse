@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { getCurrentUser, getMyCards, type KaitenCard } from "./kaiten";
 import { bucketOf, sortByDue, type Bucket, BUCKET_ORDER } from "./time";
 import { runReminders, type Settings } from "./settings";
-import { notify, setTrayStatus } from "./platform";
+import { journal, notify, setTrayStatus } from "./platform";
 
 export interface Grouped {
   bucket: Bucket;
@@ -76,8 +76,13 @@ function useDeadlineNotifications(cards: KaitenCard[] | undefined, settings: Set
     const run = async () => {
       const { cards, settings } = latest.current;
       if (!cards) return;
-      const send = await runReminders(cards, settings);
-      for (const n of send) notify(n.title, n.body, n.cardId);
+      try {
+        const send = await runReminders(cards, settings);
+        for (const n of send) await notify(n.title, n.body, n.cardId);
+        if (send.length) journal.info(`reminders shown: ${send.length}`);
+      } catch (e) {
+        journal.error("reminders failed", e);
+      }
     };
     run();
     const t = setInterval(run, 60_000);

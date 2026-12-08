@@ -24,6 +24,7 @@
     "autostart:allow-is-enabled",
     "updater:default",
     "process:allow-restart",
-    "core:app:allow-version"
+    "core:app:allow-version",
+    "log:default"
   ]
 }

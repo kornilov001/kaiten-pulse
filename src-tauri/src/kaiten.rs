@@ -154,7 +154,11 @@ pub async fn connect(
     if creds.token.is_empty() {
         return Err(ApiError::BadInput("token".into()));
     }
-    let user = state.send(&creds, "GET", "/users/current", None, None).await?;
+    let user = state
+        .send(&creds, "GET", "/users/current", None, None)
+        .await
+        .inspect_err(|e| log::warn!("connect to {}: {e}", creds.domain))?;
+    log::info!("connected to {}", creds.domain);
     let raw = serde_json::to_string(&creds).unwrap();
     entry()?.set_password(&raw).map_err(|e| ApiError::Keychain(e.to_string()))?;
     *state.creds.lock().unwrap() = Some(creds);
@@ -179,7 +183,12 @@ pub async fn kaiten_request(
     body: Option<Value>,
 ) -> Result<Value, ApiError> {
     let creds = state.current()?;
-    state.send(&creds, &method, &path, query, body).await
+    let result = state.send(&creds, &method, &path, query, body).await;
+    if let Err(e) = &result {
+        // path only: query values and bodies may carry card texts
+        log::warn!("kaiten {method} {path}: {e}");
+    }
+    result
 }
 
 #[cfg(test)]
