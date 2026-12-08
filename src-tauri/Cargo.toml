@@ -1,6 +1,6 @@
 [package]
 name = "kaiten-pulse"
-version = "0.4.0"
+version = "0.4.1"
 description = "Kaiten cards in the menu bar / system tray"
 authors = []
 edition = "2024"
