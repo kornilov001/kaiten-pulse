@@ -1,0 +1,44 @@
+name: check
+
+# Fast compile check of the Rust code on macOS, without building installers.
+# Push to a branch named check/<anything> to run it. Compiler errors are
+# published as annotations, which are readable without signing in to GitHub.
+on:
+  push:
+    branches: ["check/**"]
+
+jobs:
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      # tauri's build script only needs the folder to exist
+      - run: mkdir -p dist && echo '<!doctype html>' > dist/index.html
+
+      - name: cargo check
+        working-directory: src-tauri
+        shell: bash
+        run: |
+          set -o pipefail
+          if cargo check --color never 2>&1 | tee check.log; then
+            echo "::notice::macOS compile check passed"
+          else
+            python3 - <<'EOF'
+          import re
+          log = open("check.log", encoding="utf-8", errors="replace").read()
+          blocks = [b.strip() for b in re.split(r"\n\s*\n", log) if b.lstrip().startswith("error")]
+          if not blocks:
+              blocks = [log[-3000:]]
+          for b in blocks[:9]:
+              text = b[:3500].replace("%", "%25").replace("\r", "").replace("\n", "%0A")
+              print("::error::" + text)
+          EOF
+            exit 1
+          fi

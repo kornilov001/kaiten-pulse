@@ -2,6 +2,8 @@ mod hotkey;
 mod kaiten;
 mod logfile;
 mod notify;
+#[cfg(target_os = "macos")]
+mod notify_macos;
 
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
@@ -176,6 +178,8 @@ pub fn run() {
             app.set_activation_policy(tauri::ActivationPolicy::Accessory);
 
             logfile::log_start(app.handle());
+            #[cfg(target_os = "macos")]
+            notify_macos::init(app.handle());
             build_tray(app.handle())?;
 
             // First manual launch: show the popover so the user sees where the app lives.

@@ -45,7 +45,10 @@ panic = "abort"
 strip = true
 
 [target.'cfg(target_os = "macos")'.dependencies]
-mac-notification-sys = "0.6"
+block2 = "0.6"
+objc2 = "0.6"
+objc2-foundation = { version = "0.3", features = ["block2"] }
+objc2-user-notifications = { version = "0.3", features = ["block2"] }
 plist = "1.10.4"
 
 [target.'cfg(target_os = "windows")'.dependencies]
